@@ -1,3 +1,10 @@
+## [1.1.2](https://github.com/CSKU-Lab/isolate-docker/compare/v1.1.1...v1.1.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* make python, java and cc work inside the isolate sandbox ([f91cf7e](https://github.com/CSKU-Lab/isolate-docker/commit/f91cf7e74b47cb33e9c64c5995d7f5bb7309d812))
+
 ## [1.1.1](https://github.com/CSKU-Lab/isolate-docker/compare/v1.1.0...v1.1.1) (2026-07-14)
 
 
