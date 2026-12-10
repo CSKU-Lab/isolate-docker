@@ -11,16 +11,28 @@ Two images are produced:
 
 ## Build & run
 
-1. Build the image
+1. Build the images (from the repo root — it is the build context for both)
 
 ```sh
-docker build -t <tag-name> .
+make build            # both images, base first
+make base             # only cskulab/isolate
+make with-compilers   # cskulab/isolate-with-compilers (builds base first)
 ```
 
-2. Run the container
+or directly with Docker:
 
 ```sh
-docker run -v ./config:/usr/local/etc/isolate -it <tag-name>
+docker build -f base/Dockerfile -t cskulab/isolate .
+docker build -f with-compilers/Dockerfile -t cskulab/isolate-with-compilers .
+```
+
+`with-compilers/Dockerfile` is `FROM cskulab/isolate`, so build base first if
+you changed it (otherwise the published base image is pulled).
+
+2. Run the container (isolate needs `--privileged`)
+
+```sh
+docker run --rm --privileged -v ./config:/usr/local/etc/isolate -it cskulab/isolate-with-compilers bash
 ```
 
 Releases are automated: a `feat:`/`fix:` commit on `main` cuts a semver tag via
@@ -37,7 +49,7 @@ Installed in `with-compilers/Dockerfile`:
 |----------|---------|-----------|----------------|
 | Python | 3.14 | `python3`, `python` | [uv](https://docs.astral.sh/uv/) (python-build-standalone) |
 | Go | latest stable | `go` | official tarball |
-| Rust | stable | `rustc`, `cargo` | rustup (`/opt/rust`) |
+| Rust | stable | `rustc`, `cargo` | rustup (`/usr/local/rust`) |
 | Java | 17 | `javac`, `java` | apt `openjdk-17-jdk` |
 | C | gcc 12 | `gcc` | apt |
 | C++ | g++ 12 | `g++` | apt |
@@ -57,7 +69,10 @@ Two constraints follow, and drive the setup below:
 1. **Every compiler must resolve on that PATH.** `gcc`/`g++`/`java`/`node`/`python3`
    live in `/usr/bin`. Go and Rust install outside it, so the image symlinks
    `go`, `gofmt`, `rustc`, `cargo`, … into `/usr/local/bin`. Don't rely on
-   `/usr/local/go/bin` or `/opt/rust/bin` being on the sandbox PATH — they are not.
+   `/usr/local/go/bin` or `/usr/local/rust/bin` being on the sandbox PATH — they are not.
+   Toolchains must also install **under `/usr`** (not `/opt`): isolate only
+   bind-mounts `/bin`, `/lib*`, `/usr`, `/box`, `/proc`, `/dev` and `/tmp` into
+   the sandbox, so a symlink into `/opt` dangles there.
 2. **No `HOME` and no network at compile time.** Toolchains that want a cache
    dir or a package registry must be pointed at the writable box CWD, and
    anything needing network (e.g. `cargo` fetching crates) will fail unless the
@@ -96,8 +111,10 @@ g++ -std=c++17 -O2 -o main main.cpp
 # Java 17
 # build_script.sh:
 javac Main.java
-# run_script.sh:
-java Main
+# run_script.sh — cap the JVM's reservations: isolate's --mem is an
+# address-space limit (RLIMIT_AS), and a default JVM sizes its heap from the
+# host's RAM and fails to start ("Error occurred during initialization of VM").
+java -Xmx256m -Xss1m -XX:ReservedCodeCacheSize=32m -XX:CompressedClassSpaceSize=64m -XX:+UseSerialGC Main
 
 # Go — set a writable GOCACHE (no HOME in the sandbox)
 # build_script.sh:

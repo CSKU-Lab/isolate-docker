@@ -17,27 +17,40 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Python 3.14 via uv (python-build-standalone) — made the default `python3`.
 # Base image is Debian bookworm (no 3.14 in apt, deadsnakes is Ubuntu-only), so
 # uv fetches a self-contained multi-arch build into a shared, world-readable dir.
+# It must live under /usr: isolate only bind-mounts /bin, /lib*, /usr, /box,
+# /proc, /dev and /tmp into the sandbox, so a symlink into /opt would dangle.
 # /usr/local/bin precedes /usr/bin on PATH, so submissions resolve
 # `python3`/`python` to 3.14 while distro tooling keeps its own python.
 # ---------------------------------------------------------------------------
-ENV UV_PYTHON_INSTALL_DIR=/opt/python
+ENV UV_PYTHON_INSTALL_DIR=/usr/local/python
 RUN curl -LsSf https://astral.sh/uv/install.sh \
 		| env UV_INSTALL_DIR=/usr/local/bin INSTALLER_NO_MODIFY_PATH=1 sh \
 	&& uv python install 3.14 \
 	&& ln -sf "$(uv python find 3.14)" /usr/local/bin/python3 \
 	&& ln -sf "$(uv python find 3.14)" /usr/local/bin/python \
-	&& chmod -R a+rX /opt/python
+	&& chmod -R a+rX /usr/local/python
 
 # ---------------------------------------------------------------------------
 # C / C++ (C17 / C++17 capable — std selected by the task's build script)
 # Java 17, NodeJS
+#
+# Debian routes cc/c++/java/javac through /etc/alternatives, and isolate does
+# not mount /etc into the sandbox, so those symlinks dangle there. Point
+# /usr/local/bin (earlier on PATH) straight at the real binaries. `cc` is also
+# the linker rustc invokes. The JDK likewise links its config (conf/security/
+# java.security, lib/jvm.cfg, …) into /etc/java-17-openjdk: replace those links
+# with copies of the files or java/javac fail to start in the sandbox.
 # ---------------------------------------------------------------------------
 RUN apt-get update && apt-get install -y --no-install-recommends \
 	gcc \
 	g++ \
 	openjdk-17-jdk \
 	nodejs \
-	&& rm -rf /var/lib/apt/lists/*
+	&& rm -rf /var/lib/apt/lists/* \
+	&& for c in cc c++ java javac; do ln -sf "$(readlink -f "/usr/bin/$c")" "/usr/local/bin/$c"; done \
+	&& find /usr/lib/jvm -type l -lname '/etc/*' | while read -r l; do \
+		t="$(readlink -f "$l")"; if [ -f "$t" ]; then cp --remove-destination "$t" "$l"; fi; \
+	done
 
 # ---------------------------------------------------------------------------
 # Go (latest stable, official tarball, multi-arch)
@@ -54,13 +67,15 @@ ENV PATH="/usr/local/go/bin:${PATH}"
 ENV GOCACHE=/tmp/go-cache GOPATH=/tmp/go
 
 # ---------------------------------------------------------------------------
-# Rust — installed to a shared location so the isolate sandbox user can run it.
+# Rust — installed under /usr/local (visible inside the sandbox, see Python).
+# Symlink the real toolchain binaries, not the rustup proxies in $CARGO_HOME/bin:
+# the proxies need RUSTUP_HOME/HOME, which the sandbox env does not have.
 # ---------------------------------------------------------------------------
-ENV RUSTUP_HOME=/opt/rust CARGO_HOME=/opt/rust
+ENV RUSTUP_HOME=/usr/local/rust CARGO_HOME=/usr/local/rust
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
 	| sh -s -- -y --no-modify-path --profile minimal \
-	&& chmod -R a+rX /opt/rust \
-	&& for b in /opt/rust/bin/*; do ln -sf "$b" /usr/local/bin/; done
-ENV PATH="/opt/rust/bin:${PATH}"
+	&& chmod -R a+rX /usr/local/rust \
+	&& for b in "$(/usr/local/rust/bin/rustc --print sysroot)"/bin/*; do ln -sf "$b" /usr/local/bin/; done
+ENV PATH="/usr/local/rust/bin:${PATH}"
 
 CMD ["/bin/bash", "-c", "tail -f > /dev/null"]
