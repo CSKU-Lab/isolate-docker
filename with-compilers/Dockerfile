@@ -14,20 +14,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	&& rm -rf /var/lib/apt/lists/*
 
 # ---------------------------------------------------------------------------
-# Python 3.14 via uv (python-build-standalone) — made the default `python3`.
+# Python via uv (python-build-standalone), exact versions so rebuilds match:
+# 3.11.18, 3.14.10 (default) and 3.15.2. Bump them here deliberately.
 # Base image is Debian bookworm (no 3.14 in apt, deadsnakes is Ubuntu-only), so
-# uv fetches a self-contained multi-arch build into a shared, world-readable dir.
+# uv fetches self-contained multi-arch builds into a shared, world-readable dir.
 # It must live under /usr: isolate only bind-mounts /bin, /lib*, /usr, /box,
 # /proc, /dev and /tmp into the sandbox, so a symlink into /opt would dangle.
 # /usr/local/bin precedes /usr/bin on PATH, so submissions resolve
 # `python3`/`python` to 3.14 while distro tooling keeps its own python.
+# Each version is also linked as python3.X so a runner picks it by name
+# (e.g. run script `python3.11 main.py`). Runners must call the interpreter
+# directly, not `uv run`: uv needs a writable cache and may try to download.
 # ---------------------------------------------------------------------------
 ENV UV_PYTHON_INSTALL_DIR=/usr/local/python
 RUN curl -LsSf https://astral.sh/uv/install.sh \
 		| env UV_INSTALL_DIR=/usr/local/bin INSTALLER_NO_MODIFY_PATH=1 sh \
-	&& uv python install 3.14 \
-	&& ln -sf "$(uv python find 3.14)" /usr/local/bin/python3 \
-	&& ln -sf "$(uv python find 3.14)" /usr/local/bin/python \
+	&& uv python install 3.11.18 3.14.10 3.15.2 \
+	&& ln -sf "$(uv python find 3.11.18)" /usr/local/bin/python3.11 \
+	&& ln -sf "$(uv python find 3.14.10)" /usr/local/bin/python3.14 \
+	&& ln -sf "$(uv python find 3.15.2)" /usr/local/bin/python3.15 \
+	&& ln -sf "$(uv python find 3.14.10)" /usr/local/bin/python3 \
+	&& ln -sf "$(uv python find 3.14.10)" /usr/local/bin/python \
 	&& chmod -R a+rX /usr/local/python
 
 # ---------------------------------------------------------------------------

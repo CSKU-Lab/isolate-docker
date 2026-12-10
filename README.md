@@ -47,7 +47,7 @@ Installed in `with-compilers/Dockerfile`:
 
 | Language | Version | Command(s) | Install source |
 |----------|---------|-----------|----------------|
-| Python | 3.14 | `python3`, `python` | [uv](https://docs.astral.sh/uv/) (python-build-standalone) |
+| Python | 3.14.10 (default), 3.11.18, 3.15.2 | `python3`, `python` (3.14); `python3.11`, `python3.14`, `python3.15` | [uv](https://docs.astral.sh/uv/) (python-build-standalone) |
 | Go | latest stable | `go` | official tarball |
 | Rust | stable | `rustc`, `cargo` | rustup (`/usr/local/rust`) |
 | Java | 17 | `javac`, `java` | apt `openjdk-17-jdk` |
@@ -83,7 +83,8 @@ Two constraints follow, and drive the setup below:
 Interpreted — no compile step needed:
 
 ```sh
-# Python 3.14
+# Python 3.14 (default); use python3.11 or python3.15 for another version.
+# Call the interpreter directly, never `uv run` (no writable cache in the box).
 # build_script.sh: (nothing)
 # run_script.sh:
 python3 main.py
