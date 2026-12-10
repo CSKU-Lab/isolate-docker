@@ -117,9 +117,10 @@ javac Main.java
 # host's RAM and fails to start ("Error occurred during initialization of VM").
 java -Xmx256m -Xss1m -XX:ReservedCodeCacheSize=32m -XX:CompressedClassSpaceSize=64m -XX:+UseSerialGC Main
 
-# Go — set a writable GOCACHE (no HOME in the sandbox)
+# Go — start from the prebuilt std cache (HOME=/box is set by go-grader for
+# builds); without it every build recompiles the standard library (~7s+).
 # build_script.sh:
-export GOCACHE="$(pwd)/.gocache"
+mkdir -p "$HOME/.cache" && cp -r /usr/local/go-cache "$HOME/.cache/go-build"
 go build -o main main.go
 # run_script.sh:
 ./main

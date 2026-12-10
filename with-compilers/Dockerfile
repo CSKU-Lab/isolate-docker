@@ -70,6 +70,15 @@ RUN GO_VERSION="$(curl -sSL https://go.dev/VERSION?m=text | head -n1)" \
 	&& ln -sf /usr/local/go/bin/go /usr/local/bin/go \
 	&& ln -sf /usr/local/go/bin/gofmt /usr/local/bin/gofmt
 ENV PATH="/usr/local/go/bin:${PATH}"
+# Prebuilt standard library cache. Every sandbox starts with an empty GOCACHE,
+# so a plain `go build` recompiles the runtime and std each time (~7s on 2 CPUs,
+# 20s+ on a busy worker). Go runners copy this in first:
+#   mkdir -p "$HOME/.cache" && cp -r /usr/local/go-cache "$HOME/.cache/go-build"
+# which cuts a small build to ~0.35s. It is copied, never shared writable, so
+# one submission cannot plant objects in another's cache. Built after gcc is
+# installed, so its cgo settings match the sandbox and the entries are hits.
+RUN GOCACHE=/usr/local/go-cache go build std \
+	&& chmod -R a+rX /usr/local/go-cache
 # Writable, world-accessible GOCACHE so the sandbox user can build.
 ENV GOCACHE=/tmp/go-cache GOPATH=/tmp/go
 
