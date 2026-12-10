@@ -1,3 +1,10 @@
+## [1.2.1](https://github.com/CSKU-Lab/isolate-docker/compare/v1.2.0...v1.2.1) (2026-12-10)
+
+
+### Performance Improvements
+
+* ship a prebuilt Go std build cache for runners ([c93b41e](https://github.com/CSKU-Lab/isolate-docker/commit/c93b41ec570397ea288ca9713dcf005660b048fe))
+
 # [1.2.0](https://github.com/CSKU-Lab/isolate-docker/compare/v1.1.2...v1.2.0) (2026-12-10)
 
 
