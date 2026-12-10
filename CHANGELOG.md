@@ -1,3 +1,10 @@
+# [1.2.0](https://github.com/CSKU-Lab/isolate-docker/compare/v1.1.2...v1.2.0) (2026-12-10)
+
+
+### Features
+
+* add python 3.11.18 and 3.15.2 alongside 3.14.10 ([f37b92f](https://github.com/CSKU-Lab/isolate-docker/commit/f37b92f1b05cffa84c878f5f508f3ce32a61fca8))
+
 ## [1.1.2](https://github.com/CSKU-Lab/isolate-docker/compare/v1.1.1...v1.1.2) (2026-12-10)
 
 
